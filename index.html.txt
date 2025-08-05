@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>รายการถอนเงิน — Demo (Style matched)</title>
+<link rel="preconnect" href="https://fonts.gstatic.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#03110b;
+    --bg2:#071815;
+    --card:#061411;
+    --accent:#00d68f;
+    --muted:#98a8a1;
+    --glass: rgba(0,0,0,0.35);
+    --card-border: rgba(0,214,143,0.16);
+    --green-amount: #00e28c;
+    --pending-bg: linear-gradient(180deg,#fff8e6,#fff0d1);
+    --pending-color:#8a4d00;
+    --done-bg: linear-gradient(180deg,#b8f5df,#9ff0cc);
+    --done-color:#08311d;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family:Inter, "Noto Sans Thai", system-ui, sans-serif;
+    background: linear-gradient(180deg,var(--bg1), var(--bg2));
+    color:#eafaf1;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:780px;margin:26px auto;padding:20px}
+  h1{
+    text-align:center;
+    font-size:22px;
+    margin:8px 0 18px;
+    font-weight:800;
+    letter-spacing:0.3px;
+    color:#ffffff;
+  }
+  .list{display:flex;flex-direction:column;gap:14px}
+  .card{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    padding:14px;
+    border-radius:12px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.06));
+    border: 1px solid var(--card-border);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .card:hover{ transform: translateY(-4px); box-shadow: 0 18px 40px rgba(0,0,0,0.7); }
+  .bank{
+    width:56px;height:56px;border-radius:10px;flex:0 0 56px;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.06));
+    border:1px solid rgba(255,255,255,0.03)
+  }
+  .bank img{width:36px;height:36px;object-fit:contain}
+  .meta{flex:1;min-width:0}
+  .meta .title{display:flex;align-items:center;gap:8px;justify-content:space-between}
+  .meta .name{font-weight:700;font-size:15px;color:#e9fff7}
+  .meta .phone{color:var(--muted);font-size:13px;margin-top:4px}
+  .meta .time{color:var(--muted);font-size:13px;margin-top:6px}
+  .meta .ref{color:rgba(255,255,255,0.18);font-size:12px;margin-top:4px}
+  .right{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:120px}
+  .amount{color:var(--green-amount);font-weight:800;font-size:20px}
+  .badge{
+    font-size:13px;padding:6px 10px;border-radius:12px;font-weight:700;
+    display:inline-flex;align-items:center;gap:8px;
+    transition: all .25s ease;
+  }
+  .badge.done{background:var(--done-bg);color:var(--done-color);box-shadow:0 2px 8px rgba(0,0,0,0.35)}
+  .badge.pending{background:var(--pending-bg);color:var(--pending-color);box-shadow:0 2px 8px rgba(0,0,0,0.35)}
+  .ref small{display:block;color:rgba(255,255,255,0.12);font-size:11px;margin-top:6px}
+  .controls{display:flex;gap:8px;justify-content:center;margin:14px 0}
+  .btn{background:#05392d;padding:10px 14px;border-radius:10px;border:0;color:var(--green-amount);cursor:pointer}
+  .btn.alt{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+  .muted-center{color:var(--muted);text-align:center;margin-top:10px;font-size:13px}
+  @media(max-width:520px){
+    .card{padding:12px}
+    .bank{width:48px;height:48px}
+    .amount{font-size:16px}
+    .right{min-width:100px}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>รายการถอนเงินประจำวัน</h1>
+
+    <div class="controls">
+      <button id="addBtn" class="btn">เพิ่มรายการสุ่ม</button>
+      <button id="clearBtn" class="btn alt">ล้าง</button>
+    </div>
+
+    <div class="list" id="list"></div>
+
+    <div class="muted-center">ตัวอย่างจำลอง — สถานะ "กำลังโอน" จะเปลี่ยนเป็น "โอนแล้ว" ภายใน 3–6 วินาที (สุ่ม)</div>
+  </div>
+
+<script>
+/* ----- CONFIG ----- */
+// เปลี่ยนช่วงเวลาให้เร็วขึ้นได้ที่นี่ (milliseconds)
+const AUTO_ADD_INTERVAL = 6000; // เพิ่มรายการใหม่ทุก 6 วินาที
+const PENDING_TO_DONE_MIN = 3000; // 3 วินาที
+const PENDING_TO_DONE_MAX = 6000; // 6 วินาที
+
+/* ----- DATA (ตัวอย่าง) ----- */
+const banks = [
+  {name:'KBank', icon:'https://upload.wikimedia.org/wikipedia/commons/6/6f/Logo_KBank.svg'},
+  {name:'SCB', icon:'https://upload.wikimedia.org/wikipedia/commons/6/6b/SCB_Logo.svg'},
+  {name:'BAY', icon:'https://upload.wikimedia.org/wikipedia/commons/4/4e/ktb_logo.svg'},
+  {name:'Krungthai', icon:'https://upload.wikimedia.org/wikipedia/commons/8/8a/Krung_Thai_Bank_logo.svg'},
+  {name:'PromptPay', icon:'https://upload.wikimedia.org/wikipedia/commons/7/75/PromptPay_logo.svg'}
+];
+const sampleNames = ['ขจรศักดิ์','มุกดา','จิราพร','ดารารัตน์','ณัฐธิดา','กุลนันท์','วาสนา','ปกรณ์','กชพรรณ','กุลชัย'];
+
+const listEl = document.getElementById('list');
+let items = [];
+
+/* ฟังก์ชันช่วยเหลือ */
+function rand(min,max){ return Math.floor(min + Math.random()*(max-min+1)); }
+function formatNum(n){ return n.toLocaleString('en-US'); }
+function randomPhone(){
+  const p = ['085','084','081','063','086','089','066'];
+  const prefix = p[rand(0,p.length-1)];
+  const rest = String(rand(1000000,9999999));
+  return prefix + rest;
+}
+function maskPhone(p){ if(!p) return ''; return p.slice(0,3) + '-xxxx-' + p.slice(-3); }
+function nowText(){ const d=new Date(); return d.toLocaleDateString('th-TH',{day:'2-digit',month:'short',year:'numeric'}) + ' ' + d.toLocaleTimeString('en-GB'); }
+
+/* สร้าง DOM การ์ด */
+function createCardDOM(it){
+  const wrap = document.createElement('div'); wrap.className='card';
+  const bank = banks[rand(0,banks.length-1)];
+  wrap.innerHTML = `
+    <div class="bank"><img src="${bank.icon}" alt="${bank.name}" onerror="this.style.display='none'"></div>
+    <div class="meta">
+      <div class="title"><div class="name">${it.name} <span style="font-weight:600;color:var(--muted);">(${maskPhone(it.phone)})</span></div></div>
+      <div class="time">${it.time}</div>
+      <div class="ref"><small>REF#${it.ref}</small></div>
+    </div>
+    <div class="right">
+      <div class="amount">${formatNum(it.amount)} ฿</div>
+      <div class="badge ${it.status==='โอนแล้ว' ? 'done' : 'pending'}">${ it.status==='โอนแล้ว' ? '✓ โอนแล้ว' : '⏳ กำลังโอน'}</div>
+    </div>
+  `;
+  return wrap;
+}
+
+/* แสดงใหม่ทั้งหมด */
+function render(){
+  listEl.innerHTML='';
+  items.forEach(it => {
+    listEl.appendChild( createCardDOM(it) );
+  });
+}
+
+/* สร้างรายการสุ่มและตั้ง timeout ให้สถานะ pending เปลี่ยนเป็น done เร็วขึ้น */
+function pushRandom(){
+  const name = sampleNames[rand(0,sampleNames.length-1)];
+  const phone = randomPhone();
+  const amount = rand(100, 99000);
+  const isDone = Math.random() < 0.5; // บางรายการมาเป็นโอนแล้วเลย
+  const status = isDone ? 'โอนแล้ว' : 'กำลังโอน';
+  const ref = rand(100000, 999999);
+  const time = nowText();
+  const item = {name, phone, amount, status, ref, time};
+  items.unshift(item);
+  if(items.length>20) items.pop();
+  render();
+
+  // ถ้าสถานะเป็น pending ให้ตั้งเวลาเปลี่ยนเป็น done ภายในช่วงที่เรากำหนด
+  if(!isDone){
+    const t = rand(PENDING_TO_DONE_MIN, PENDING_TO_DONE_MAX);
+    setTimeout(() => {
+      // ค้นหาตัว item ตัวนี้ (โดย ref) และเปลี่ยนสถานะถ้ายังอยู่ในรายการและยังเป็น pending
+      const found = items.find(x => x.ref === item.ref);
+      if(found && found.status === 'กำลังโอน'){
+        found.status = 'โอนแล้ว';
+        render();
+      }
+    }, t);
+  }
+}
+
+/* ปุ่ม */
+document.getElementById('addBtn').addEventListener('click', ()=> pushRandom());
+document.getElementById('clearBtn').addEventListener('click', ()=>{ items=[]; render(); });
+
+/* เริ่มต้น */
+for(let i=0;i<5;i++) pushRandom();
+setInterval(()=>{ pushRandom(); }, AUTO_ADD_INTERVAL);
+
+</script>
+</body>
+</html>
